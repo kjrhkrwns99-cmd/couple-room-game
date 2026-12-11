@@ -1193,6 +1193,32 @@
       model.scale.set(scale,scale,scale);
     }
 
+    function buildFittedCap(head,color){
+      var crown=mat(color,.88),shade=new THREE.Color(color).multiplyScalar(.73).getHex();
+      var dome=new THREE.Mesh(new THREE.SphereGeometry(1,28,16,0,Math.PI*2,0,Math.PI/2),crown);
+      add(head,shadowed(dome),0,.211,0).scale.set(.514,.377,.491);
+      var band=cyl(head,.514,.501,.077,shade,0,.185,0,0,0,0,28);
+      band.scale.z=.956;
+      // The visor has a concave inner edge: it wraps into the band, not into the forehead.
+      var shape=new THREE.Shape();
+      shape.moveTo(-.435,-.225);
+      shape.bezierCurveTo(-.31,-.45,.31,-.45,.435,-.225);
+      shape.bezierCurveTo(.445,-.463,.271,-.638,0,-.658);
+      shape.bezierCurveTo(-.271,-.638,-.445,-.463,-.435,-.225);
+      var geo=new THREE.ExtrudeGeometry(shape,{depth:.024,bevelEnabled:true,bevelThickness:.009,bevelSize:.011,bevelSegments:2,curveSegments:10});
+      geo.rotateX(-Math.PI/2);
+      var points=geo.getAttribute("position");
+      for(var i=0;i<points.count;i++){
+        var x=points.getX(i),z=points.getZ(i);
+        points.setY(i,points.getY(i)-.105*x*x-.11*Math.max(0,z-.42));
+      }
+      geo.computeVertexNormals();
+      var visor=shadowed(new THREE.Mesh(geo,mat(shade,.92)));
+      add(head,visor,0,.218,0);
+      sphere(head,.042,shade,0,.589,0,1,.47,1);
+      heartMesh(head,.113,"#fff4e5",0,.397,.431);
+    }
+
     function buildCharacter(ch,index){
       var g=new THREE.Group(),body=new THREE.Group();g.add(body);
       var female=ch.gender==="female",skin="#ffe0c7",outfit=ch.outfit,hair=ch.hairColor;
@@ -1223,7 +1249,9 @@
       sphere(head,.14,skin,-.5,-.02,0,.55,.8,.55);sphere(head,.14,skin,.5,-.02,0,.55,.8,.55);
       sphere(head,.52,skin,0,0,0,.96,1.02,.92);
       // Hair.
-      if(ch.hairStyle==="bob"||female&&ch.hairStyle!=="cap"){
+      if(ch.hairStyle==="cap"){
+        buildFittedCap(head,outfit);
+      }else if(ch.hairStyle==="bob"||female){
         sphere(head,.56,hair,0,.08,-.13,1.02,1.08,.88);
         sphere(head,.52,skin,0,-.03,.08,.94,.98,.9);
         sphere(head,.34,hair,-.34,.34,.28,1,.55,.55);sphere(head,.34,hair,.34,.34,.28,1,.55,.55);sphere(head,.36,hair,0,.43,.25,1.15,.5,.55);
@@ -1231,14 +1259,10 @@
       }else{
         sphere(head,.55,hair,0,.18,-.08,1,.78,.94);
         sphere(head,.5,skin,0,-.05,.1,.94,.96,.88);
-        sphere(head,.36,hair,-.25,.38,.3,1,.48,.5);sphere(head,.36,hair,.25,.38,.3,1,.48,.5);
+        sphere(head,.31,hair,-.188,.397,.269,1.14,.54,.57).rotation.z=.24;
+        sphere(head,.26,hair,.195,.351,.293,.95,.59,.60).rotation.z=-.48;
       }
       if(ch.hairStyle==="bun")sphere(head,.27,hair,0,.62,-.12);
-      if(ch.hairStyle==="cap"){
-        sphere(head,.56,outfit,0,.24,-.03,1,.62,.96);
-        cyl(head,.48,.52,.09,outfit,0,.28,.42,Math.PI/2.35,0,0,32);
-        sphere(head,.09,"#ffffff",0,.58,-.02);
-      }
       if(female&&ch.hairStyle!=="cap"){
         sphere(head,.13,"#ff5c8a",.38,.52,.34,1.35,.62,.45).rotation.z=-.45;
         sphere(head,.13,"#ff5c8a",.56,.43,.34,1.35,.62,.45).rotation.z=.45;
@@ -1297,7 +1321,22 @@
       sphere(body,.46,fur,0,.58,-.03,.92,.78,1.22);
       sphere(body,.34,cream,0,.48,.25,.82,.62,.72);
       if(!dog){
-        [-.28,-.05,.18].forEach(function(z){torus(body,.39,.035,darkFur,0,.62,z,0,0,0);});
+        [-.38,-.17,.045].forEach(function(z){
+          // Paint each mark onto the ellipsoid instead of surrounding the cat with floating rings.
+          var verts=[],indices=[];
+          for(var i=0;i<=22;i++){
+            var t=i/22,a=(t-.5)*2.93,halfWidth=.030*Math.pow(Math.sin(t*Math.PI),.65);
+            for(var j=-1;j<=1;j+=2){
+              var zz=z+halfWidth*j+.028*Math.sin(a)*Math.sin(a),r=Math.sqrt(1-Math.pow((zz+.03)/.5612,2));
+              verts.push(.429*r*Math.sin(a),.58+.365*r*Math.cos(a),zz);
+            }
+            if(i<22){var k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
+          }
+          var stripe=new THREE.BufferGeometry();
+          stripe.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));
+          stripe.setIndex(indices);stripe.computeVertexNormals();
+          var paint=new THREE.Mesh(stripe,mat(darkFur));paint.receiveShadow=true;body.add(paint);
+        });
       }else{
         sphere(body,.24,darkFur,-.25,.78,-.22,.8,.45,1);sphere(body,.18,darkFur,.3,.72,.12,.7,.4,.9);
       }
